@@ -1,0 +1,76 @@
+substitutions:
+  _REGION: 'us-central1'
+  _REPOSITORY: 'agents-repository'
+
+steps:
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'build'
+      - '-t'
+      - '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/agent-example:$SHORT_SHA'
+      - '-t'
+      - '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/agent-example:latest'
+      - './agents/agent-example'
+    
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'build'
+      - '-t'
+      - '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/agent-rag:$SHORT_SHA'
+      - '-t'
+      - '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/agent-rag:latest'
+      - './agents/agent-rag'
+
+  - name: 'gcr.io/cloud-builders/docker'
+    args: ['push', '--all-tags', '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/agent-example']
+    
+  - name: 'gcr.io/cloud-builders/docker'
+    args: ['push', '--all-tags', '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/agent-rag']
+
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - |
+        if [ "$BRANCH_NAME" = "develop" ]; then
+          gcloud run deploy agent-example-dev \
+            --image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/agent-example:$SHORT_SHA \
+            --region=${_REGION} --allow-unauthenticated
+          gcloud run deploy agent-rag-dev \
+            --image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/agent-rag:$SHORT_SHA \
+            --region=${_REGION} --allow-unauthenticated
+        fi
+
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - |
+        if [ "$BRANCH_NAME" = "qa" ]; then
+          gcloud run deploy agent-example-qa \
+            --image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/agent-example:$SHORT_SHA \
+            --region=${_REGION} --no-allow-unauthenticated
+          gcloud run deploy agent-rag-qa \
+            --image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/agent-rag:$SHORT_SHA \
+            --region=${_REGION} --no-allow-unauthenticated
+        fi
+
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - |
+        if [ "$BRANCH_NAME" = "main" ]; then
+          gcloud run deploy agent-example-prod \
+            --image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/agent-example:$SHORT_SHA \
+            --region=${_REGION} --no-allow-unauthenticated --min-instances=1
+          gcloud run deploy agent-rag-prod \
+            --image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/agent-rag:$SHORT_SHA \
+            --region=${_REGION} --no-allow-unauthenticated --min-instances=1
+        fi
+
+images:
+  - '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/agent-example:$SHORT_SHA'
+  - '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/agent-rag:$SHORT_SHA'
+
+timeout: '1200s'

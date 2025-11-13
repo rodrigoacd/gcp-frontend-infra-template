@@ -1,0 +1,28 @@
+# Terraform
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfvars
+crash.log
+override.tf
+.terraformrc
+terraform.rc
+
+# Python
+__pycache__/
+*.py[cod]
+*.so
+venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+
+# Credentials
+*.json
+!cloudbuild/*.json
+credentials/
+
+# Logs
+*.log
